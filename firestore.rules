@@ -1,0 +1,121 @@
+rules_version = '2';
+
+// Règles de sécurité Firestore de l'application « Listes partagées ».
+// À copier dans la console Firebase : Firestore Database > Règles > Publier.
+//
+// Modèle de données :
+//   lists/{listId}              name, ownerId, members[], memberNames{uid: prénom},
+//                               invitedEmails[], shareCode, createdAt
+//   lists/{listId}/items/{id}   text, done, createdAt, createdBy, doneAt, updatedBy
+//   shareCodes/{code}           listId, createdBy   (code court -> liste)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+
+    // E-mail vérifié de la personne connectée (vide pour un compte anonyme).
+    function myEmail() {
+      return request.auth.token.get('email_verified', false) == true
+        ? request.auth.token.get('email', '').lower()
+        : '';
+    }
+
+    function validName(n) { return n is string && n.size() > 0 && n.size() <= 100; }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    function oldEmails() { return resource.data.get('invitedEmails', []).toSet(); }
+    function newEmails() { return request.resource.data.get('invitedEmails', []).toSet(); }
+
+    // Seule l'entrée memberNames de la personne elle-même peut changer.
+    function onlyMyNameChanged() {
+      return request.resource.data.get('memberNames', {})
+        .diff(resource.data.get('memberNames', {}))
+        .affectedKeys().hasOnly([uid()]);
+    }
+
+    match /lists/{listId} {
+      function isMember() { return uid() in resource.data.members; }
+      function isInvited() { return myEmail() != '' && myEmail() in resource.data.get('invitedEmails', []); }
+
+      allow read: if signedIn() && (isMember() || isInvited());
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == uid()
+        && request.resource.data.members == [uid()]
+        && validName(request.resource.data.name)
+        && request.resource.data.invitedEmails is list;
+
+      allow update: if signedIn() && (memberEdit() || leaving() || joining() || declining());
+
+      allow delete: if signedIn() && resource.data.ownerId == uid();
+
+      // Un membre renomme la liste, gère les invitations, change le code ou son prénom.
+      function memberEdit() {
+        return isMember()
+          && changed().hasOnly(['name', 'invitedEmails', 'memberNames', 'shareCode'])
+          && validName(request.resource.data.name)
+          && request.resource.data.invitedEmails is list
+          && request.resource.data.invitedEmails.size() <= 50
+          && onlyMyNameChanged();
+      }
+
+      // Un membre (autre que le créateur) quitte la liste.
+      function leaving() {
+        return isMember()
+          && resource.data.ownerId != uid()
+          && changed().hasOnly(['members', 'memberNames'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().difference([uid()].toSet());
+      }
+
+      // Quelqu'un rejoint la liste : il ne peut ajouter que lui-même, et retirer que son propre e-mail.
+      // Il faut connaître l'identifiant de la liste (20 caractères aléatoires), obtenu via un code de partage
+      // ou une invitation.
+      function joining() {
+        return !isMember()
+          && changed().hasOnly(['members', 'memberNames', 'invitedEmails'])
+          && request.resource.data.members.toSet() == resource.data.members.toSet().union([uid()].toSet())
+          && (newEmails() == oldEmails() || newEmails() == oldEmails().difference([myEmail()].toSet()))
+          && onlyMyNameChanged();
+      }
+
+      // Une personne invitée refuse l'invitation.
+      function declining() {
+        return isInvited()
+          && changed().hasOnly(['invitedEmails'])
+          && newEmails() == oldEmails().difference([myEmail()].toSet());
+      }
+
+      match /items/{itemId} {
+        function listMember() {
+          return uid() in get(/databases/$(database)/documents/lists/$(listId)).data.members;
+        }
+        function validItem(d) {
+          return d.keys().hasOnly(['text', 'done', 'createdAt', 'createdBy', 'doneAt', 'updatedBy'])
+            && d.text is string && d.text.size() > 0 && d.text.size() <= 200
+            && d.done is bool;
+        }
+
+        allow read, delete: if signedIn() && listMember();
+        allow create, update: if signedIn() && listMember() && validItem(request.resource.data);
+      }
+    }
+
+    match /shareCodes/{code} {
+      // Lecture d'un code précis uniquement : impossible de lister tous les codes.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['listId', 'createdBy'])
+        && request.resource.data.createdBy == uid()
+        && code.size() == 8
+        && uid() in getAfter(/databases/$(database)/documents/lists/$(request.resource.data.listId)).data.members;
+
+      allow delete: if signedIn()
+        && uid() in get(/databases/$(database)/documents/lists/$(resource.data.listId)).data.members;
+    }
+  }
+}

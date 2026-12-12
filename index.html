@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Listes partagées</title>
+  <meta name="description" content="Listes de courses et de cadeaux partagées en temps réel">
+  <meta name="theme-color" content="#2e7d32">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Listes">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Écran de chargement -->
+  <section id="view-loading" class="view center">
+    <p class="muted">Chargement…</p>
+  </section>
+
+  <!-- Premier lancement : prénom -->
+  <section id="view-welcome" class="view center" hidden>
+    <img src="icons/icon-192.png" alt="" width="96" height="96" class="logo">
+    <h1>Listes partagées</h1>
+    <p class="muted">Des listes de courses ou de cadeaux, partagées en temps réel.</p>
+    <form id="form-welcome" class="stack">
+      <label for="welcome-name">Ton prénom (visible par les personnes avec qui tu partages)</label>
+      <input id="welcome-name" maxlength="40" autocomplete="given-name" required>
+      <button type="submit" class="btn primary">Commencer</button>
+    </form>
+    <p class="muted small">ou</p>
+    <button type="button" class="btn" data-action="google">Se connecter avec Google</button>
+  </section>
+
+  <!-- Accueil : mes listes -->
+  <section id="view-home" class="view" hidden>
+    <header class="bar">
+      <h1>Mes listes</h1>
+      <button type="button" class="icon-btn" data-action="account" aria-label="Mon compte">👤</button>
+    </header>
+    <main class="content">
+      <div id="install-banner" class="banner" hidden></div>
+      <div id="invitations" hidden>
+        <h2>Invitations</h2>
+        <ul id="invitations-list" class="cards"></ul>
+      </div>
+      <ul id="lists" class="cards"></ul>
+      <p id="lists-empty" class="muted center-text" hidden>Aucune liste pour l'instant.<br>Crée-en une ou rejoins celle d'un proche avec son code.</p>
+    </main>
+    <footer class="actions">
+      <button type="button" class="btn" data-action="join">Rejoindre avec un code</button>
+      <button type="button" class="btn primary" data-action="new-list">+ Nouvelle liste</button>
+    </footer>
+  </section>
+
+  <!-- Une liste -->
+  <section id="view-list" class="view" hidden>
+    <header class="bar">
+      <button type="button" class="icon-btn" data-action="back" aria-label="Retour">←</button>
+      <h1 id="list-title"></h1>
+      <button type="button" class="icon-btn" data-action="share" aria-label="Partager">📤</button>
+      <button type="button" class="icon-btn" data-action="list-menu" aria-label="Options">⋮</button>
+    </header>
+    <main class="content">
+      <form id="form-add" class="add-row">
+        <input id="add-input" placeholder="Ajouter un article…" maxlength="200" autocomplete="off" enterkeyhint="done">
+        <button type="submit" class="btn primary" aria-label="Ajouter">+</button>
+      </form>
+      <ul id="items" class="items"></ul>
+      <p id="items-empty" class="muted center-text" hidden>La liste est vide.</p>
+    </main>
+  </section>
+
+  <!-- Boîte de saisie générique -->
+  <dialog id="dlg-prompt">
+    <form method="dialog" class="stack">
+      <h2 id="prompt-title"></h2>
+      <p id="prompt-text" class="muted"></p>
+      <input id="prompt-input" maxlength="100">
+      <div class="row end">
+        <button value="cancel" class="btn" formnovalidate>Annuler</button>
+        <button value="ok" class="btn primary" id="prompt-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Confirmation -->
+  <dialog id="dlg-confirm">
+    <form method="dialog" class="stack">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
+      <div class="row end">
+        <button value="cancel" class="btn">Annuler</button>
+        <button value="ok" class="btn danger" id="confirm-ok">Confirmer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Menu d'actions -->
+  <dialog id="dlg-menu">
+    <form method="dialog" class="stack" id="menu-form">
+      <h2 id="menu-title"></h2>
+      <div id="menu-buttons" class="stack"></div>
+      <button value="cancel" class="btn">Fermer</button>
+    </form>
+  </dialog>
+
+  <!-- Partage -->
+  <dialog id="dlg-share">
+    <div class="stack">
+      <h2>Partager la liste</h2>
+      <p class="muted small">Donne ce code, ou fais scanner le QR code. Toute personne qui a le code peut rejoindre la liste.</p>
+      <p id="share-code" class="code"></p>
+      <img id="share-qr" alt="QR code du lien de partage" width="200" height="200">
+      <div class="row">
+        <button type="button" class="btn" id="share-link">Envoyer le lien</button>
+        <button type="button" class="btn" id="share-renew">Nouveau code</button>
+      </div>
+      <hr>
+      <h3>Inviter par e-mail (compte Google)</h3>
+      <form id="form-invite" class="row">
+        <input id="invite-email" type="email" placeholder="adresse@gmail.com" required>
+        <button type="submit" class="btn primary">Inviter</button>
+      </form>
+      <ul id="invited-list" class="plain"></ul>
+      <hr>
+      <h3>Membres</h3>
+      <ul id="members-list" class="plain"></ul>
+      <button type="button" class="btn" id="share-close">Fermer</button>
+    </div>
+  </dialog>
+
+  <!-- Compte -->
+  <dialog id="dlg-account">
+    <div class="stack">
+      <h2>Mon compte</h2>
+      <p id="account-status"></p>
+      <button type="button" class="btn" id="account-rename">Changer mon prénom</button>
+      <button type="button" class="btn primary" id="account-google" data-action="google">Se connecter avec Google</button>
+      <button type="button" class="btn" id="account-signout">Se déconnecter</button>
+      <button type="button" class="btn" id="account-close">Fermer</button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
