@@ -1,7 +1,7 @@
 // Service worker : permet d'ouvrir l'appli sans réseau.
 // Les données des listes sont mises en cache séparément par Firestore.
 // Change VERSION à chaque mise à jour importante pour forcer le rafraîchissement.
-const VERSION = "v1";
+const VERSION = "v2";
 const CACHE = `listes-${VERSION}`;
 const SDK = "https://www.gstatic.com/firebasejs/";
 const ASSETS = [

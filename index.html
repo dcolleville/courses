@@ -18,8 +18,20 @@
 <body>
   <!-- Écran de chargement -->
   <section id="view-loading" class="view center">
-    <p class="muted">Chargement…</p>
+    <h2 id="loading-title" hidden></h2>
+    <p id="loading-msg" class="muted">Chargement…</p>
+    <button type="button" id="loading-retry" class="btn" onclick="location.reload()" hidden>Réessayer</button>
   </section>
+  <script>
+    // Si l'appli n'a toujours pas démarré au bout de 15 s (SDK Firebase injoignable, réseau coupé…).
+    setTimeout(function () {
+      var v = document.getElementById("view-loading");
+      if (v && !v.hidden && !v.dataset.error) {
+        document.getElementById("loading-msg").textContent = "Le chargement est anormalement long. Vérifie ta connexion Internet, puis réessaie.";
+        document.getElementById("loading-retry").hidden = false;
+      }
+    }, 15000);
+  </script>
 
   <!-- Premier lancement : prénom -->
   <section id="view-welcome" class="view center" hidden>

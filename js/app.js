@@ -12,7 +12,28 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { qrcode } from "./vendor/qrcode.mjs";
 
+// ---------- Écran d'erreur au démarrage ----------
+function showStartupError(title, message, retry = true) {
+  const v = document.getElementById("view-loading");
+  v.dataset.error = "1";
+  const t = document.getElementById("loading-title");
+  t.textContent = title;
+  t.hidden = false;
+  document.getElementById("loading-msg").textContent = message;
+  document.getElementById("loading-retry").hidden = !retry;
+  for (const view of document.querySelectorAll(".view")) view.hidden = view !== v;
+}
+
 // ---------- Initialisation ----------
+if (Object.values(firebaseConfig).some((v) => String(v).includes("A_REMPLACER"))) {
+  showStartupError(
+    "Firebase n'est pas configuré",
+    "Renseigne les identifiants du projet Firebase dans le fichier js/firebase-config.js (voir le README).",
+    false
+  );
+  throw new Error("firebase-config.js non renseigné");
+}
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 auth.languageCode = "fr";
@@ -144,7 +165,16 @@ onAuthStateChanged(auth, async (user) => {
     try {
       await signInAnonymously(auth);
     } catch (e) {
-      fail(e, "Connexion impossible. Vérifie ta connexion Internet.");
+      console.error(e);
+      const messages = {
+        "auth/network-request-failed": "Le serveur est injoignable. Vérifie ta connexion Internet, puis réessaie.",
+        "auth/admin-restricted-operation": "La connexion anonyme n'est pas activée dans Firebase (Authentication > Méthode de connexion > Anonyme).",
+        "auth/operation-not-allowed": "La connexion anonyme n'est pas activée dans Firebase (Authentication > Méthode de connexion > Anonyme).",
+        "auth/invalid-api-key": "La clé apiKey de js/firebase-config.js est invalide.",
+        "auth/api-key-not-valid.-please-pass-a-valid-api-key.": "La clé apiKey de js/firebase-config.js est invalide.",
+        "auth/unauthorized-domain": `Le domaine ${location.hostname} n'est pas autorisé dans Firebase (Authentication > Paramètres > Domaines autorisés).`
+      };
+      showStartupError("Connexion impossible", messages[e.code] || `Erreur : ${e.code || e.message}`);
     }
     return;
   }
