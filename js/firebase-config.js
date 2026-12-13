@@ -1,12 +1,17 @@
-// Configuration du projet Firebase.
-// À remplacer par les valeurs affichées dans la console Firebase :
-// Paramètres du projet > Général > Vos applications > Application Web > Configuration du SDK.
-// Ces valeurs ne sont pas secrètes : la sécurité repose sur les règles Firestore (firestore.rules).
-export const firebaseConfig = {
-  apiKey: "A_REMPLACER",
-  authDomain: "A_REMPLACER.firebaseapp.com",
-  projectId: "A_REMPLACER",
-  storageBucket: "A_REMPLACER.firebasestorage.app",
-  messagingSenderId: "A_REMPLACER",
-  appId: "A_REMPLACER"
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "firebase/app";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBx8TvhHkRC66HZUtYb9LuYuI0Fqe4IVCA",
+  authDomain: "courses-a7b17.firebaseapp.com",
+  projectId: "courses-a7b17",
+  storageBucket: "courses-a7b17.firebasestorage.app",
+  messagingSenderId: "855008614034",
+  appId: "1:855008614034:web:1c827e4abeff9083eaf84b"
 };
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
